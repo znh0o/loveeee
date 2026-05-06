@@ -1,272 +1,174 @@
+<!-- 🚀 HTML + Firebase Realtime DB 버전 (바로 배포 가능) -->
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Couple Day 💖</title>
-
-<style>
-* { box-sizing:border-box; }
-
-body {
-  margin:0;
-  font-family:'Pretendard', sans-serif;
-  background:#ffeef3;
-}
-
-.screen {
-  display:none;
-  height:100vh;
-  flex-direction:column;
-}
-.active { display:flex; }
-
-.home {
-  padding:20px;
-  max-width:420px;
-  margin:auto;
-}
-
-.big-dday {
-  text-align:center;
-  font-size:42px;
-  font-weight:bold;
-  color:#ff5d8f;
-  margin-top:40px;
-}
-
-.card {
-  background:white;
-  border-radius:20px;
-  padding:18px;
-  margin-top:15px;
-  box-shadow:0 8px 20px rgba(0,0,0,0.08);
-}
-
-button {
-  width:100%;
-  padding:14px;
-  border:none;
-  border-radius:14px;
-  margin-top:10px;
-  background:#ff8fab;
-  color:white;
-  font-weight:bold;
-  cursor:pointer;
-}
-
-input, textarea {
-  width:100%;
-  padding:12px;
-  border:none;
-  border-radius:12px;
-  background:#f5f5f5;
-  margin-top:10px;
-}
-
-.codeBox {
-  background:#fff0f5;
-  padding:10px;
-  border-radius:12px;
-  text-align:center;
-  margin-top:10px;
-  font-weight:bold;
-  color:#ff5d8f;
-}
-
-.header {
-  padding:12px;
-  background:white;
-  border-bottom:1px solid #eee;
-  font-weight:bold;
-}
-
-.chat {
-  flex:1;
-  padding:15px;
-  overflow-y:auto;
-}
-
-.msg {
-  max-width:70%;
-  padding:10px;
-  border-radius:16px;
-  margin-bottom:14px;
-}
-
-.me {
-  background:#ff8fab;
-  color:white;
-  margin-left:auto;
-}
-
-.other {
-  background:white;
-}
-
-.inputBar {
-  display:flex;
-  gap:8px;
-  padding:10px;
-  background:white;
-}
-
-.inputBar textarea {
-  flex:1;
-}
-
-.inputBar button {
-  width:70px;
-}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Couple App</title>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js"></script>
+  <style>
+    body { font-family: sans-serif; margin:0; background:#ffe4ec; }
+    .center { display:flex; justify-content:center; align-items:center; height:100vh; }
+    .card { background:white; padding:20px; border-radius:20px; width:300px; box-shadow:0 5px 20px rgba(0,0,0,0.1); }
+    input { width:100%; padding:10px; margin-bottom:10px; border-radius:10px; border:1px solid #ddd; }
+    button { width:100%; padding:10px; border:none; border-radius:10px; background:#ff7aa2; color:white; }
+    .home { padding:20px; }
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .box { background:white; padding:20px; border-radius:15px; text-align:center; cursor:pointer; }
+    .chat { display:flex; flex-direction:column; height:100vh; }
+    .messages { flex:1; overflow:auto; padding:10px; }
+    .msg { margin:5px 0; }
+    .me { text-align:right; }
+  </style>
 </head>
-
 <body>
 
-<!-- 홈 -->
-<div id="home" class="screen active">
-  <div class="home">
-
-    <div class="big-dday" id="dday">D+0</div>
-
-    <div class="card">
-      <input type="date" id="start">
-      <button onclick="saveDate()">시작 날짜 저장</button>
-    </div>
-
-    <div class="card">
-      <input id="room" placeholder="커플 코드 입력">
-      <input id="name" placeholder="내 이름">
-
-      <button onclick="createRoom()">✨ 방 만들기</button>
-      <button onclick="copyCode()">📋 코드 복사</button>
-
-      <div id="codeDisplay" class="codeBox">코드 없음</div>
-
-      <button onclick="connect()">💬 채팅 시작</button>
-    </div>
-
-  </div>
-</div>
-
-<!-- 채팅 -->
-<div id="chatScreen" class="screen">
-  <div class="header" onclick="goHome()">← 홈</div>
-
-  <div id="chat" class="chat"></div>
-
-  <div class="inputBar">
-    <textarea id="msg"></textarea>
-    <button onclick="send()">전송</button>
-  </div>
-</div>
-
-<!-- ✅ Firebase (안정 버전) -->
-<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
-<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<div id="app"></div>
 
 <script>
-// 🔥 변수 먼저 선언 (에러 방지)
-let roomId = "";
-let userName = "";
-
-// 🔥 Firebase 설정 (네꺼 적용 완료)
+// 🔥 Firebase 설정
 const firebaseConfig = {
-  apiKey: "AIzaSyClSapSfkfkzoWMxHVlls1UjIRO4bHl1Fc",
-  authDomain: "first-app-ffb0b.firebaseapp.com",
-  databaseURL: "https://first-app-ffb0b-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "first-app-ffb0b",
-  storageBucket: "first-app-ffb0b.firebasestorage.app",
-  messagingSenderId: "948722690899",
-  appId: "1:948722690899:web:baa8bcc7b15b4f9e02cfa6"
+  apiKey: "AIzaSyBmAhTVM2R6fvXtPYN3D1HutB0b6Sdaszg",
+  authDomain: "rather-app-995d7.firebaseapp.com",
+  databaseURL: "https://rather-app-995d7-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "rather-app-995d7",
+  storageBucket: "rather-app-995d7.firebasestorage.app",
+  messagingSenderId: "21809133829",
+  appId: "1:21809133829:web:ae211e8efd05e8685fdf6c"
 };
 
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 
-// 방 생성
-function createRoom(){
-  const code = Math.random().toString(36).substring(2,7);
-  room.value = code;
-  codeDisplay.innerText = "💖 코드: " + code;
+let state = {
+  step: 'login',
+  name: '',
+  code: '',
+  room: ''
+};
+
+function generateCode(){
+  return Math.random().toString(36).substring(2,8);
 }
 
-// 코드 복사
-function copyCode(){
-  if(!room.value) return alert("코드 먼저 만들어!");
-  navigator.clipboard.writeText(room.value);
-  alert("복사됨!");
-}
+function render(){
+  const app = document.getElementById('app');
 
-// 연결
-function connect(){
-  roomId = room.value;
-  userName = name.value;
-
-  if(!roomId || !userName){
-    alert("코드랑 이름 입력해!");
-    return;
+  if(state.step==='login'){
+    app.innerHTML = `
+      <div class="center">
+        <div class="card">
+          <h2>💖 Couple App</h2>
+          <input id="code" placeholder="코드 입력 (없으면 자동생성)" />
+          <input id="name" placeholder="이름 입력" />
+          <button onclick="login()">시작하기</button>
+        </div>
+      </div>
+    `;
   }
 
-  home.classList.remove("active");
-  chatScreen.classList.add("active");
+  if(state.step==='home'){
+    app.innerHTML = `
+      <div class="home">
+        <h2>🏠 홈</h2>
+        <p>내 코드: <b>${state.room}</b></p>
+        <div class="grid">
+          <div class="box" onclick="goChat()">💬 메신저</div>
+          <div class="box">📸 앨범</div>
+          <div class="box">❤️ 질문</div>
+        </div>
+      </div>
+    `;
+  }
 
-  loadChat();
+  if(state.step==='chat'){
+    app.innerHTML = `
+      <div class="chat">
+        <div style="background:#ff7aa2;color:white;padding:10px;">
+          💬 채팅방 <button onclick="back()">⬅️</button>
+        </div>
+        <div id="messages" class="messages"></div>
+        <div style="display:flex;">
+          <input id="msg" placeholder="메시지" />
+          <button onclick="send()">전송</button>
+        </div>
+      </div>
+    `;
+    listenMessages();
+  }
 }
 
-// 메시지 보내기
-function send(){
-  if(!msg.value) return;
+function login(){
+  const name = document.getElementById('name').value;
+  let code = document.getElementById('code').value;
 
-  db.ref("chat/"+roomId).push({
-    name:userName,
-    text:msg.value
-  });
+  if(!name) return alert('이름 입력');
 
-  msg.value="";
-}
+  if(!code) code = generateCode();
 
-// 채팅 불러오기
-function loadChat(){
-  db.ref("chat/"+roomId).on("value", snap=>{
-    chat.innerHTML="";
-    const data = snap.val();
-    if(!data) return;
+  const roomRef = db.ref('rooms/'+code);
 
-    for(let id in data){
-      const m=data[id];
-      const isMe = m.name===userName;
-
-      chat.innerHTML+=`
-        <div class="msg ${isMe?'me':'other'}">${m.text}</div>
-      `;
+  roomRef.once('value').then(snap=>{
+    if(!snap.exists()){
+      roomRef.set({ users:[name] });
+      alert('코드 생성: '+code);
+    } else {
+      const data = snap.val();
+      if(data.users.length>=2) return alert('가득 참');
+      roomRef.set({ ...data, users:[...data.users,name] });
     }
 
-    chat.scrollTop = chat.scrollHeight;
+    state.name = name;
+    state.room = code;
+    state.step='home';
+    render();
   });
 }
 
-// 홈 이동
-function goHome(){
-  chatScreen.classList.remove("active");
-  home.classList.add("active");
+function goChat(){
+  state.step='chat';
+  render();
 }
 
-// 디데이
-function saveDate(){
-  localStorage.setItem("start", start.value);
-  updateDday();
+function back(){
+  state.step='home';
+  render();
 }
 
-function updateDday(){
-  const d=localStorage.getItem("start");
-  if(!d)return;
+function send(){
+  const text = document.getElementById('msg').value;
+  if(!text) return;
 
-  const diff=Math.floor((new Date()-new Date(d))/86400000)+1;
-  dday.innerText="D+"+diff;
+  db.ref('rooms/'+state.room+'/messages').push({
+    text,
+    sender: state.name,
+    createdAt: Date.now()
+  });
+
+  document.getElementById('msg').value='';
 }
 
-updateDday();
+function listenMessages(){
+  const msgRef = db.ref('rooms/'+state.room+'/messages');
+
+  msgRef.on('value', snap=>{
+    const data = snap.val();
+    const container = document.getElementById('messages');
+    container.innerHTML='';
+
+    if(!data) return;
+
+    Object.values(data).forEach(m=>{
+      const div = document.createElement('div');
+      div.className = 'msg ' + (m.sender===state.name?'me':'');
+      div.innerText = m.sender+': '+m.text;
+      container.appendChild(div);
+    });
+  });
+}
+
+render();
 </script>
 
 </body>
