@@ -1,174 +1,211 @@
-<!-- 🚀 HTML + Firebase Realtime DB 버전 (바로 배포 가능) -->
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Couple App</title>
-  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js"></script>
-  <style>
-    body { font-family: sans-serif; margin:0; background:#ffe4ec; }
-    .center { display:flex; justify-content:center; align-items:center; height:100vh; }
-    .card { background:white; padding:20px; border-radius:20px; width:300px; box-shadow:0 5px 20px rgba(0,0,0,0.1); }
-    input { width:100%; padding:10px; margin-bottom:10px; border-radius:10px; border:1px solid #ddd; }
-    button { width:100%; padding:10px; border:none; border-radius:10px; background:#ff7aa2; color:white; }
-    .home { padding:20px; }
-    .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-    .box { background:white; padding:20px; border-radius:15px; text-align:center; cursor:pointer; }
-    .chat { display:flex; flex-direction:column; height:100vh; }
-    .messages { flex:1; overflow:auto; padding:10px; }
-    .msg { margin:5px 0; }
-    .me { text-align:right; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Couple Chat 💖</title>
+
+<style>
+body{
+  margin:0;
+  font-family:sans-serif;
+  background:#ffeef3;
+}
+
+.wrap{
+  max-width:420px;
+  margin:auto;
+  padding:20px;
+}
+
+.card{
+  background:white;
+  padding:20px;
+  border-radius:16px;
+  margin-top:10px;
+  box-shadow:0 6px 18px rgba(0,0,0,0.08);
+}
+
+input{
+  width:100%;
+  padding:12px;
+  margin-top:10px;
+  border:none;
+  border-radius:10px;
+  background:#f5f5f5;
+}
+
+button{
+  width:100%;
+  padding:12px;
+  margin-top:10px;
+  border:none;
+  border-radius:10px;
+  background:#ff8fab;
+  color:white;
+  font-weight:bold;
+}
+
+#chat{
+  height:300px;
+  overflow-y:auto;
+  background:#fff;
+  padding:10px;
+  border-radius:10px;
+}
+
+.msg{
+  padding:8px 12px;
+  margin:5px 0;
+  border-radius:10px;
+  max-width:70%;
+}
+
+.me{
+  background:#ff8fab;
+  color:white;
+  margin-left:auto;
+}
+
+.other{
+  background:#eee;
+}
+</style>
 </head>
+
 <body>
 
-<div id="app"></div>
+<div class="wrap">
+
+<h2>💖 Couple Chat</h2>
+
+<div class="card">
+  <input id="room" placeholder="커플 코드">
+  <input id="name" placeholder="이름">
+
+  <button onclick="createRoom()">방 만들기</button>
+  <button onclick="enterRoom()">입장하기</button>
+</div>
+
+<div class="card">
+  <div id="chat"></div>
+
+  <input id="msg" placeholder="메시지">
+  <button onclick="send()">전송</button>
+</div>
+
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 
 <script>
-// 🔥 Firebase 설정
 const firebaseConfig = {
-  apiKey: "AIzaSyBmAhTVM2R6fvXtPYN3D1HutB0b6Sdaszg",
-  authDomain: "rather-app-995d7.firebaseapp.com",
-  databaseURL: "https://rather-app-995d7-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "rather-app-995d7",
-  storageBucket: "rather-app-995d7.firebasestorage.app",
-  messagingSenderId: "21809133829",
-  appId: "1:21809133829:web:ae211e8efd05e8685fdf6c"
+  apiKey: "AIzaSyClSapSfkfkzoWMxHVlls1UjIRO4bHl1Fc",
+  authDomain: "first-app-ffb0b.firebaseapp.com",
+  databaseURL: "https://first-app-ffb0b-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "first-app-ffb0b"
 };
 
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 
-let state = {
-  step: 'login',
-  name: '',
-  code: '',
-  room: ''
-};
+let roomId = "";
+let userName = "";
+let chatListener = null;
 
-function generateCode(){
-  return Math.random().toString(36).substring(2,8);
+
+// 💖 방 생성
+function createRoom(){
+  const code = Math.random().toString(36).substring(2,6);
+  document.getElementById("room").value = code;
+
+  db.ref("rooms/"+code).set({
+    users: [],
+    messages: {}
+  });
+
+  alert("방 생성됨: " + code);
 }
 
-function render(){
-  const app = document.getElementById('app');
 
-  if(state.step==='login'){
-    app.innerHTML = `
-      <div class="center">
-        <div class="card">
-          <h2>💖 Couple App</h2>
-          <input id="code" placeholder="코드 입력 (없으면 자동생성)" />
-          <input id="name" placeholder="이름 입력" />
-          <button onclick="login()">시작하기</button>
-        </div>
-      </div>
-    `;
+// 💬 입장
+function enterRoom(){
+  roomId = document.getElementById("room").value.trim();
+  userName = document.getElementById("name").value.trim();
+
+  if(!roomId || !userName){
+    alert("입력해");
+    return;
   }
 
-  if(state.step==='home'){
-    app.innerHTML = `
-      <div class="home">
-        <h2>🏠 홈</h2>
-        <p>내 코드: <b>${state.room}</b></p>
-        <div class="grid">
-          <div class="box" onclick="goChat()">💬 메신저</div>
-          <div class="box">📸 앨범</div>
-          <div class="box">❤️ 질문</div>
-        </div>
-      </div>
-    `;
-  }
+  const roomRef = db.ref("rooms/"+roomId);
 
-  if(state.step==='chat'){
-    app.innerHTML = `
-      <div class="chat">
-        <div style="background:#ff7aa2;color:white;padding:10px;">
-          💬 채팅방 <button onclick="back()">⬅️</button>
-        </div>
-        <div id="messages" class="messages"></div>
-        <div style="display:flex;">
-          <input id="msg" placeholder="메시지" />
-          <button onclick="send()">전송</button>
-        </div>
-      </div>
-    `;
-    listenMessages();
-  }
-}
-
-function login(){
-  const name = document.getElementById('name').value;
-  let code = document.getElementById('code').value;
-
-  if(!name) return alert('이름 입력');
-
-  if(!code) code = generateCode();
-
-  const roomRef = db.ref('rooms/'+code);
-
-  roomRef.once('value').then(snap=>{
+  roomRef.once("value").then(snap=>{
     if(!snap.exists()){
-      roomRef.set({ users:[name] });
-      alert('코드 생성: '+code);
-    } else {
-      const data = snap.val();
-      if(data.users.length>=2) return alert('가득 참');
-      roomRef.set({ ...data, users:[...data.users,name] });
+      alert("없는 방");
+      return;
     }
 
-    state.name = name;
-    state.room = code;
-    state.step='home';
-    render();
+    let data = snap.val();
+    let users = data.users || [];
+
+    if(users.length >= 2 && !users.includes(userName)){
+      alert("이미 2명 있음");
+      return;
+    }
+
+    if(!users.includes(userName)){
+      users.push(userName);
+      roomRef.update({ users });
+    }
+
+    alert("입장 완료 ❤️");
+    loadChat();
   });
 }
 
-function goChat(){
-  state.step='chat';
-  render();
-}
 
-function back(){
-  state.step='home';
-  render();
-}
-
+// 💬 전송
 function send(){
-  const text = document.getElementById('msg').value;
-  if(!text) return;
+  const msg = document.getElementById("msg").value;
+  if(!msg) return;
 
-  db.ref('rooms/'+state.room+'/messages').push({
-    text,
-    sender: state.name,
-    createdAt: Date.now()
+  db.ref("rooms/"+roomId+"/messages").push({
+    name:userName,
+    text:msg,
+    time:Date.now()
   });
 
-  document.getElementById('msg').value='';
+  document.getElementById("msg").value="";
 }
 
-function listenMessages(){
-  const msgRef = db.ref('rooms/'+state.room+'/messages');
 
-  msgRef.on('value', snap=>{
-    const data = snap.val();
-    const container = document.getElementById('messages');
-    container.innerHTML='';
+// 💬 채팅 불러오기
+function loadChat(){
+  if(chatListener){
+    chatListener.off(); // 중복 방지
+  }
 
-    if(!data) return;
+  chatListener = db.ref("rooms/"+roomId+"/messages");
 
-    Object.values(data).forEach(m=>{
-      const div = document.createElement('div');
-      div.className = 'msg ' + (m.sender===state.name?'me':'');
-      div.innerText = m.sender+': '+m.text;
-      container.appendChild(div);
+  chatListener.on("value", snap=>{
+    const chat = document.getElementById("chat");
+    chat.innerHTML = "";
+
+    snap.forEach(child=>{
+      const m = child.val();
+
+      const div = document.createElement("div");
+      div.className = "msg " + (m.name === userName ? "me" : "other");
+      div.innerHTML = `<b>${m.name}</b><br>${m.text}`;
+
+      chat.appendChild(div);
     });
+
+    chat.scrollTop = chat.scrollHeight;
   });
 }
-
-render();
 </script>
 
 </body>
